@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Телесуфлёр</title>
+<style>
+  :root{
+    --bg:#0a0a0c;
+    --panel:#15151a;
+    --panel2:#1d1d24;
+    --line:#2a2a33;
+    --txt:#f2f2f0;
+    --muted:#8a8a96;
+    --accent:#ff5a2c;
+    --accent2:#3a7afe;
+    --ok:#33d17a;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:var(--bg);
+    color:var(--txt);
+    font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;
+    overflow:hidden;
+  }
+  button{
+    font-family:inherit;color:var(--txt);background:var(--panel2);
+    border:1px solid var(--line);border-radius:8px;cursor:pointer;
+    padding:8px 12px;font-size:14px;transition:.12s;user-select:none;
+  }
+  button:hover{background:#26262f;border-color:#3a3a45}
+  button:active{transform:translateY(1px)}
+  button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.on2{background:var(--accent2);border-color:var(--accent2);color:#fff}
+  input[type=number]{
+    background:var(--panel2);border:1px solid var(--line);border-radius:8px;
+    color:var(--txt);padding:7px 9px;font-size:14px;width:78px;
+  }
+  input[type=range]{accent-color:var(--accent);cursor:pointer}
+  label{font-size:13px;color:var(--muted)}
+
+  /* ===== РЕДАКТОР ===== */
+  #editor{
+    height:100%;display:flex;flex-direction:column;
+    padding:22px;gap:16px;max-width:1100px;margin:0 auto;
+  }
+  #editor h1{font-size:22px;font-weight:600;letter-spacing:.5px}
+  #editor h1 span{color:var(--accent)}
+  #script{
+    flex:1;width:100%;resize:none;
+    background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    color:var(--txt);font-size:18px;line-height:1.6;padding:18px;
+    font-family:inherit;
+  }
+  .settings{
+    background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    padding:16px 18px;display:flex;flex-wrap:wrap;gap:22px;align-items:center;
+  }
+  .set-item{display:flex;flex-direction:column;gap:6px}
+  .set-row{display:flex;align-items:center;gap:10px}
+  .start-btn{
+    background:var(--accent);border-color:var(--accent);color:#fff;
+    font-size:17px;font-weight:600;padding:14px 40px;border-radius:10px;
+  }
+  .start-btn:hover{background:#ff6f47;border-color:#ff6f47}
+  .hint{font-size:12px;color:var(--muted);line-height:1.5}
+
+  /* ===== СУФЛЁР ===== */
+  #prompter{display:none;height:100%;position:relative}
+  #prompter.active{display:block}
+
+  #viewport{
+    position:absolute;inset:0;overflow:hidden;
+  }
+  #scroller{
+    position:absolute;left:0;right:0;top:0;will-change:transform;
+    padding:0 8vw;
+  }
+  #text{
+    font-size:60px;line-height:1.5;white-space:pre-wrap;word-wrap:break-word;
+    text-align:center;font-weight:600;
+    padding-top:50vh;padding-bottom:60vh;
+    outline:none;
+  }
+  #text[contenteditable=true]{caret-color:var(--accent)}
+
+  /* зеркала */
+  #scroller.mirrorH{transform-origin:center}
+  .mirrorH #text{transform:scaleX(-1)}
+  .mirrorV #text{transform:scaleY(-1)}
+  .mirrorH.mirrorV #text{transform:scale(-1,-1)}
+
+  /* центральная линия-ориентир */
+  #guide{
+    position:absolute;left:0;right:0;top:50%;height:2px;
+    background:linear-gradient(90deg,transparent,var(--accent) 20%,var(--accent) 80%,transparent);
+    opacity:.25;pointer-events:none;
+  }
+
+  /* отсчёт 3-2-1 */
+  #countdown{
+    position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+    background:rgba(10,10,12,.85);z-index:40;
+  }
+  #countdown.show{display:flex}
+  #cd-num{font-size:34vh;font-weight:800;color:var(--accent);line-height:1;
+    animation:pop .9s ease-out}
+  @keyframes pop{0%{transform:scale(.4);opacity:0}30%{opacity:1}100%{transform:scale(1.15);opacity:.2}}
+
+  /* верхняя инфо-панель */
+  #topbar{
+    position:absolute;top:0;left:0;right:0;z-index:30;
+    display:flex;align-items:center;gap:18px;padding:12px 18px;
+    background:linear-gradient(180deg,rgba(10,10,12,.9),transparent);
+  }
+  #timer{font-variant-numeric:tabular-nums;font-size:20px;font-weight:600;letter-spacing:1px}
+  #recdot{width:13px;height:13px;border-radius:50%;background:var(--accent);
+    display:inline-block;margin-right:8px;box-shadow:0 0 10px var(--accent)}
+  #recdot.blink{animation:blink 1s steps(2,start) infinite}
+  @keyframes blink{50%{opacity:0}}
+  .speed-badge{font-size:15px;color:var(--muted)}
+  .speed-badge b{color:var(--txt)}
+
+  /* нижняя панель контролов */
+  #controls{
+    position:absolute;bottom:0;left:0;right:0;z-index:30;
+    display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;
+    padding:14px 16px;
+    background:linear-gradient(0deg,rgba(10,10,12,.92),transparent);
+  }
+  .grp{display:flex;align-items:center;gap:6px;background:var(--panel);
+    border:1px solid var(--line);border-radius:10px;padding:6px 8px}
+  .grp .gl{font-size:11px;color:var(--muted);margin:0 4px}
+  .ic{width:40px;text-align:center;font-size:16px}
+  .play-btn{background:var(--ok);border-color:var(--ok);color:#06210f;font-weight:700}
+  .play-btn.paused{background:var(--accent);border-color:var(--accent);color:#fff}
+
+  .corner-exit{
+    position:absolute;top:12px;right:18px;z-index:31;
+  }
+  @media (max-width:640px){
+    #text{font-size:40px}
+    .gl{display:none}
+  }
+</style>
+</head>
+<body>
+
+<!-- ===================== РЕДАКТОР ===================== -->
+<div id="editor">
+  <h1>ТЕЛЕ<span>СУФЛЁР</span></h1>
+
+  <textarea id="script" placeholder="Вставь сюда текст сценария...&#10;&#10;Текст и настройки сохраняются автоматически в этом браузере."></textarea>
+
+  <div class="settings">
+    <div class="set-item">
+      <label>Стартовая скорость (px/сек)</label>
+      <div class="set-row">
+        <input type="range" id="setSpeed" min="10" max="400" step="5" value="80" style="width:160px">
+        <input type="number" id="setSpeedNum" min="10" max="400" step="5" value="80">
+      </div>
+    </div>
+
+    <div class="set-item">
+      <label>Размер шрифта (px)</label>
+      <div class="set-row">
+        <input type="range" id="setFont" min="24" max="140" step="2" value="60" style="width:140px">
+        <input type="number" id="setFontNum" min="24" max="140" step="2" value="60">
+      </div>
+    </div>
+
+    <div class="set-item">
+      <label>Межстрочный интервал</label>
+      <div class="set-row">
+        <input type="range" id="setLine" min="1" max="3" step="0.1" value="1.5" style="width:120px">
+        <span id="setLineVal" style="font-size:13px;color:var(--muted)">1.5</span>
+      </div>
+    </div>
+
+    <div class="set-item">
+      <label>Задержка перед стартом (сек)</label>
+      <div class="set-row">
+        <input type="number" id="setDelay" min="0" max="10" step="0.5" value="1">
+      </div>
+    </div>
+
+    <div class="set-item">
+      <label>Выравнивание</label>
+      <div class="set-row" id="setAlign">
+        <button data-a="left">◧ Слева</button>
+        <button data-a="center" class="on">▣ Центр</button>
+        <button data-a="right">◨ Справа</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="set-row" style="justify-content:space-between;flex-wrap:wrap;gap:12px">
+    <div class="hint">
+      Горячие клавиши в суфлёре:&nbsp; <b>Пробел</b> — старт/пауза &nbsp;·&nbsp;
+      <b>↑ / ↓</b> — скорость ±5% &nbsp;·&nbsp; <b>R</b> — в начало &nbsp;·&nbsp; <b>Esc</b> — выход
+    </div>
+    <button class="start-btn" id="goBtn">▶ Начали</button>
+  </div>
+</div>
+
+<!-- ===================== СУФЛЁР ===================== -->
+<div id="prompter">
+  <div id="viewport">
+    <div id="scroller"><div id="text"></div></div>
+  </div>
+  <div id="guide"></div>
+
+  <div id="countdown"><div id="cd-num">3</div></div>
+
+  <div id="topbar">
+    <span><span id="recdot"></span><span id="timer">00:00</span></span>
+    <span class="speed-badge">Скорость: <b id="spdVal">80</b> px/с</span>
+  </div>
+
+  <button class="corner-exit" id="exitBtn">✕ Выход (Esc)</button>
+
+  <div id="controls">
+    <div class="grp">
+      <span class="gl">Скорость</span>
+      <button id="spdDown" class="ic">−</button>
+      <button id="spdUp" class="ic">+</button>
+      <button id="spdReset">Сброс</button>
+    </div>
+
+    <div class="grp">
+      <button id="playBtn" class="play-btn">▶ Старт</button>
+      <button id="restartBtn">↺ В начало</button>
+    </div>
+
+    <div class="grp">
+      <span class="gl">Шрифт</span>
+      <button id="fontDown" class="ic">A−</button>
+      <button id="fontUp" class="ic">A+</button>
+    </div>
+
+    <div class="grp">
+      <span class="gl">Интервал</span>
+      <button id="lineDown" class="ic">а</button>
+      <button id="lineUp" class="ic">А</button>
+    </div>
+
+    <div class="grp">
+      <span class="gl">Текст</span>
+      <button id="alL" class="ic">◧</button>
+      <button id="alC" class="ic on">▣</button>
+      <button id="alR" class="ic">◨</button>
+    </div>
+
+    <div class="grp">
+      <span class="gl">Зеркало</span>
+      <button id="mirH">⇋ Гориз.</button>
+      <button id="mirV">⇵ Реверс</button>
+    </div>
+
+    <div class="grp">
+      <button id="editToggle">✎ Править текст</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+// ---------- элементы ----------
+const $ = id => document.getElementById(id);
+const editor=$('editor'), prompter=$('prompter');
+const scriptTA=$('script');
+const scroller=$('scroller'), textEl=$('text'), viewport=$('viewport');
+const countdown=$('countdown'), cdNum=$('cd-num');
+const timerEl=$('timer'), recdot=$('recdot'), spdVal=$('spdVal');
+const playBtn=$('playBtn');
+
+// настройки редактора
+const setSpeed=$('setSpeed'), setSpeedNum=$('setSpeedNum');
+const setFont=$('setFont'), setFontNum=$('setFontNum');
+const setLine=$('setLine'), setLineVal=$('setLineVal');
+const setDelay=$('setDelay'), setAlign=$('setAlign');
+
+// ---------- состояние ----------
+const state={
+  speed:80, baseSpeed:80, font:60, line:1.5, delay:1, align:'center',
+  mirrorH:false, mirrorV:false,
+  pos:0, running:false, started:false,
+  recSeconds:0, startWait:false
+};
+const LS='teleprompter_v1';
+
+// ---------- сохранение / загрузка ----------
+function save(){
+  const data={text:scriptTA.value, speed:state.baseSpeed, font:state.font,
+    line:state.line, delay:state.delay, align:state.align};
+  try{localStorage.setItem(LS,JSON.stringify(data))}catch(e){}
+}
+function load(){
+  let d=null;
+  try{d=JSON.parse(localStorage.getItem(LS))}catch(e){}
+  if(!d)return;
+  if(d.text!=null)scriptTA.value=d.text;
+  if(d.speed)state.baseSpeed=state.speed=d.speed;
+  if(d.font)state.font=d.font;
+  if(d.line)state.line=d.line;
+  if(d.delay!=null)state.delay=d.delay;
+  if(d.align)state.align=d.align;
+}
+
+function syncEditorInputs(){
+  setSpeed.value=setSpeedNum.value=state.baseSpeed;
+  setFont.value=setFontNum.value=state.font;
+  setLine.value=state.line; setLineVal.textContent=state.line;
+  setDelay.value=state.delay;
+  [...setAlign.children].forEach(b=>b.classList.toggle('on',b.dataset.a===state.align));
+}
+
+// ---------- настройки в редакторе ----------
+function bindPair(range,num,key,after){
+  const upd=v=>{v=parseFloat(v);state[key]=v;range.value=v;num.value=v;save();if(after)after()};
+  range.addEventListener('input',e=>upd(e.target.value));
+  num.addEventListener('input',e=>upd(e.target.value));
+}
+bindPair(setSpeed,setSpeedNum,'baseSpeed',()=>{state.speed=state.baseSpeed});
+bindPair(setFont,setFontNum,'font');
+setLine.addEventListener('input',e=>{state.line=parseFloat(e.target.value);setLineVal.textContent=state.line;save()});
+setDelay.addEventListener('input',e=>{state.delay=parseFloat(e.target.value)||0;save()});
+setAlign.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  state.align=b.dataset.a;
+  [...setAlign.children].forEach(x=>x.classList.toggle('on',x===b));
+  save();
+});
+scriptTA.addEventListener('input',save);
+
+// ---------- применение визуала к суфлёру ----------
+function applyStyles(){
+  textEl.style.fontSize=state.font+'px';
+  textEl.style.lineHeight=state.line;
+  textEl.style.textAlign=state.align;
+  scroller.classList.toggle('mirrorH',state.mirrorH);
+  scroller.classList.toggle('mirrorV',state.mirrorV);
+  spdVal.textContent=Math.round(state.speed);
+}
+function setPos(p){
+  state.pos=p;
+  scroller.style.transform='translateY('+(-p)+'px)';
+}
+
+// ---------- ручная прокрутка колёсиком ----------
+viewport.addEventListener('wheel',e=>{
+  if(!prompter.classList.contains('active'))return;
+  e.preventDefault();
+  const max=maxScroll();
+  let p=state.pos + e.deltaY;   // вниз колесо = вперёд, вверх = назад
+  p=Math.max(0,Math.min(max,p));
+  setPos(p);
+},{passive:false});
+
+// ---------- запуск суфлёра ----------
+let launchToken=0;
+$('goBtn').addEventListener('click',startPrompter);
+function startPrompter(){
+  const token=++launchToken;
+  textEl.textContent=scriptTA.value||'(пусто)';
+  state.speed=state.baseSpeed;
+  applyStyles();
+  editor.style.display='none';
+  prompter.classList.add('active');
+  syncAlignButtons();
+  state.recSeconds=0; updateTimer();
+  // ждём reflow перед сбросом позиции и отсчётом
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    if(token!==launchToken)return;
+    setPos(0);
+    runCountdown(token);
+  }));
+}
+
+function runCountdown(token){
+  state.running=false; state.started=false; state.startWait=true;
+  playBtn.textContent='▶ Старт'; playBtn.classList.remove('paused');
+  recdot.classList.remove('blink');
+  let n=3;
+  cdNum.textContent=n;
+  countdown.classList.add('show');
+  // перезапуск анимации
+  cdNum.style.animation='none';void cdNum.offsetWidth;cdNum.style.animation='';
+  const tick=()=>{
+    if(token!==launchToken)return;
+    n--;
+    if(n>0){
+      cdNum.textContent=n;
+      cdNum.style.animation='none';void cdNum.offsetWidth;cdNum.style.animation='';
+      setTimeout(tick,900);
+    }else{
+      countdown.classList.remove('show');
+      // задержка перед стартом движения
+      setTimeout(()=>beginScroll(token),state.delay*1000);
+    }
+  };
+  setTimeout(tick,900);
+}
+
+function beginScroll(token){
+  if(token!==launchToken)return;
+  state.startWait=false;
+  state.started=true;
+  lastTs=null;
+  setPos(0);
+  startTimer();
+  play();
+}
+
+// ---------- движок прокрутки (плавный rAF) ----------
+let lastTs=null, rafId=null;
+function loop(ts){
+  if(lastTs==null)lastTs=ts;
+  const dt=(ts-lastTs)/1000; lastTs=ts;
+  if(state.running){
+    let next=state.pos + state.speed*dt; // sub-pixel накопление
+    const max=maxScroll();
+    if(max>0 && next>=max){next=max;pause();}
+    setPos(next);
+  }
+  rafId=requestAnimationFrame(loop);
+}
+function maxScroll(){
+  return Math.max(0, textEl.scrollHeight - 1);
+}
+function play(){
+  if(!state.started)return;
+  state.running=true; lastTs=null;
+  playBtn.textContent='⏸ Пауза'; playBtn.classList.add('paused');
+  recdot.classList.add('blink');
+}
+function pause(){
+  state.running=false;
+  playBtn.textContent='▶ Старт'; playBtn.classList.remove('paused');
+  recdot.classList.remove('blink');
+}
+function togglePlay(){ if(state.running)pause(); else play(); }
+
+// ---------- таймер записи ----------
+let timerInt=null;
+function startTimer(){
+  clearInterval(timerInt);
+  timerInt=setInterval(()=>{ if(state.running){state.recSeconds++;updateTimer();} },1000);
+}
+function updateTimer(){
+  const m=String(Math.floor(state.recSeconds/60)).padStart(2,'0');
+  const s=String(state.recSeconds%60).padStart(2,'0');
+  timerEl.textContent=m+':'+s;
+}
+
+// ---------- контролы суфлёра ----------
+function changeSpeed(factor){
+  state.speed=Math.max(5,Math.min(800,state.speed*factor));
+  spdVal.textContent=Math.round(state.speed);
+}
+$('spdUp').addEventListener('click',()=>changeSpeed(1.05));
+$('spdDown').addEventListener('click',()=>changeSpeed(1/1.05));
+$('spdReset').addEventListener('click',()=>{state.speed=state.baseSpeed;spdVal.textContent=Math.round(state.speed)});
+
+$('playBtn').addEventListener('click',()=>{ if(state.started)togglePlay(); });
+$('restartBtn').addEventListener('click',()=>{ pause(); setPos(0); state.recSeconds=0; updateTimer(); state.started=true; });
+
+$('fontUp').addEventListener('click',()=>{state.font=Math.min(180,state.font+4);applyStyles();save()});
+$('fontDown').addEventListener('click',()=>{state.font=Math.max(20,state.font-4);applyStyles();save()});
+$('lineUp').addEventListener('click',()=>{state.line=Math.min(3.5,+(state.line+0.1).toFixed(1));applyStyles();save()});
+$('lineDown').addEventListener('click',()=>{state.line=Math.max(1,+(state.line-0.1).toFixed(1));applyStyles();save()});
+
+function setAlignP(a){
+  state.align=a;applyStyles();syncAlignButtons();save();
+}
+$('alL').addEventListener('click',()=>setAlignP('left'));
+$('alC').addEventListener('click',()=>setAlignP('center'));
+$('alR').addEventListener('click',()=>setAlignP('right'));
+function syncAlignButtons(){
+  $('alL').classList.toggle('on',state.align==='left');
+  $('alC').classList.toggle('on',state.align==='center');
+  $('alR').classList.toggle('on',state.align==='right');
+}
+
+$('mirH').addEventListener('click',e=>{state.mirrorH=!state.mirrorH;applyStyles();e.target.classList.toggle('on2',state.mirrorH)});
+$('mirV').addEventListener('click',e=>{state.mirrorV=!state.mirrorV;applyStyles();e.target.classList.toggle('on2',state.mirrorV)});
+
+// ---------- правка текста прямо в суфлёре ----------
+$('editToggle').addEventListener('click',e=>{
+  const on=textEl.getAttribute('contenteditable')==='true';
+  if(on){
+    textEl.setAttribute('contenteditable','false');
+    scriptTA.value=textEl.textContent;
+    save();
+    e.target.classList.remove('on');e.target.textContent='✎ Править текст';
+  }else{
+    pause();
+    textEl.setAttribute('contenteditable','true');
+    textEl.focus();
+    e.target.classList.add('on');e.target.textContent='✓ Готово';
+  }
+});
+
+// ---------- выход ----------
+function exitPrompter(){
+  launchToken++;            // гасим любые отложенные запуски
+  pause(); clearInterval(timerInt);
+  lastTs=null;
+  countdown.classList.remove('show');
+  prompter.classList.remove('active');
+  editor.style.display='flex';
+  // если правили текст в суфлёре — перенести обратно
+  scriptTA.value=textEl.textContent||scriptTA.value;
+  save();
+}
+$('exitBtn').addEventListener('click',exitPrompter);
+
+// ---------- клавиатура ----------
+document.addEventListener('keydown',e=>{
+  if(!prompter.classList.contains('active'))return;
+  if(textEl.getAttribute('contenteditable')==='true' && e.key!=='Escape')return;
+  if(e.code==='Space'){e.preventDefault(); if(state.started && !state.startWait)togglePlay();}
+  else if(e.key==='ArrowUp'){e.preventDefault();changeSpeed(1.05);}
+  else if(e.key==='ArrowDown'){e.preventDefault();changeSpeed(1/1.05);}
+  else if(e.key==='r'||e.key==='R'||e.key==='к'||e.key==='К'){
+    pause();setPos(0);state.recSeconds=0;updateTimer();state.started=true;}
+  else if(e.key==='Escape'){
+    if(textEl.getAttribute('contenteditable')==='true'){$('editToggle').click();}
+    else exitPrompter();
+  }
+});
+
+// ---------- старт rAF всегда крутится ----------
+rafId=requestAnimationFrame(loop);
+
+// ---------- init ----------
+load();
+state.speed=state.baseSpeed;
+syncEditorInputs();
+applyStyles();
+</script>
+</body>
+</html>
